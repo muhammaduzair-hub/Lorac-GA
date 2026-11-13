@@ -29,16 +29,34 @@ LOG_FILE="$LOG_DIR/$(date +%Y-%m-%d_%H-%M-%S)_${VARIANT}.log"
 echo "[$(date)] Starting nightly run: $VARIANT" | tee "$LOG_FILE"
 
 # Run with timeout: 4h 57m = 17820 seconds
-timeout 17820 python scripts/variant_runner.py \
-  --variant "$VARIANT" \
-  --budget 100 \
-  2>&1 | tee -a "$LOG_FILE" || {
-  EXIT_CODE=$?
-  if [ $EXIT_CODE -eq 124 ]; then
-    echo "[$(date)] Timeout reached (4h 57m). Stopping gracefully." | tee -a "$LOG_FILE"
+TIMEOUT_CMD="timeout"
+if ! command -v timeout &> /dev/null; then
+  # macOS: try gtimeout (from GNU coreutils)
+  if command -v gtimeout &> /dev/null; then
+    TIMEOUT_CMD="gtimeout"
   else
-    echo "[$(date)] Error: Exit code $EXIT_CODE" | tee -a "$LOG_FILE"
+    echo "[$(date)] WARNING: timeout command not found. Install with: brew install coreutils" | tee -a "$LOG_FILE"
+    TIMEOUT_CMD=""
   fi
-}
+fi
+
+if [ -n "$TIMEOUT_CMD" ]; then
+  $TIMEOUT_CMD 17820 python scripts/variant_runner.py \
+    --variant "$VARIANT" \
+    --budget 100 \
+    2>&1 | tee -a "$LOG_FILE" || {
+    EXIT_CODE=$?
+    if [ $EXIT_CODE -eq 124 ]; then
+      echo "[$(date)] Timeout reached (4h 57m). Stopping gracefully." | tee -a "$LOG_FILE"
+    else
+      echo "[$(date)] Error: Exit code $EXIT_CODE" | tee -a "$LOG_FILE"
+    fi
+  }
+else
+  python scripts/variant_runner.py \
+    --variant "$VARIANT" \
+    --budget 100 \
+    2>&1 | tee -a "$LOG_FILE"
+fi
 
 echo "[$(date)] Nightly run complete." | tee -a "$LOG_FILE"
