@@ -1,0 +1,32 @@
+# V1: Baseline. Stock LoRaC-GA on GLUE.
+variant_id: "v1_baseline"
+variant_name: "Baseline: Paper GA"
+hypothesis: "Replicate paper directly. Reference for ablations."
+mutation_type: "none"
+description: "Stock LoRaC-GA: f(K) = min(A(K), B/C(K)). No changes."
+
+base_ga_config: "ga_search.yaml"
+base_fl_config: "m0_emnist.yaml"
+
+mutation_targets:
+  fitness: false
+  mutation_operator: false
+  crossover_operator: false
+  K_encoding: false
+  A_K_aggregation: false
+
+fitness:
+  type: "linear_min"
+  params: {}
+
+accuracy_aggregation:
+  type: "full_mean"
+  params:
+    tail_rounds: 3
+
+test_config:
+  budgets_mb: [10, 50, 100, 400, 1000]
+  K_sweep_for_profiling: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 100]
+  num_seeds: 1
+
+notes: "Reference baseline. Measure against this in all comparisons."

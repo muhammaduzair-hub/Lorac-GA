@@ -1,0 +1,100 @@
+# Variant Template for ScientistTwo Directed Loop
+#
+# Each variant inherits from base configs + specifies targeted mutations.
+# Used to explore GA-based K-selection improvements on LLM tasks.
+#
+# Usage:
+#   python -m src.ga.search --config configs/variants/v1_fitness_pareto.yaml
+#
+# Metadata section tracks experiment provenance for later ablation.
+
+# --- metadata (ScientistTwo tracking) ----------------------------------------
+variant_id: "v0_baseline"                    # unique identifier
+variant_name: "Paper Baseline (LoRaC-GA)"    # human-readable
+hypothesis: "Replicate original GA on GLUE; establish performance floor"
+mutation_type: "none"                        # Category: none|fitness|operator|encoding|aggregation
+description: >
+  Stock LoRaC-GA from paper: linear fitness f(K) = min(A(K), B/C(K)).
+  No modifications. Used as reference for ablations.
+
+# --- which components are mutated from paper defaults -----------
+mutation_targets:
+  fitness: false
+  mutation_operator: false
+  crossover_operator: false
+  K_encoding: false
+  A_K_aggregation: false
+  tournament_selection: false
+
+# --- inheritance: base config file (relative to configs/) --------
+base_ga_config: "ga_search.yaml"             # Stock GA hyperparams
+base_fl_config: "m0_emnist.yaml"             # Stock FL setup (adapted for GLUE later)
+
+# --- GA hyperparameter overrides (only if non-default) -----------
+ga_overrides:
+  population_size: null                      # null = inherit from base
+  generations: null
+  p_c: null                                  # crossover probability
+  p_m: null                                  # mutation probability
+  tournament_size: null
+  elitism: null
+
+# --- fitness function config -----------------------------------
+fitness:
+  type: "linear_min"                         # Options: linear_min | pareto | weighted_min | custom
+  # For linear_min:
+  params: {}
+
+  # For pareto (multi-objective):
+  # params: {accuracy_weight: 0.6, comm_weight: 0.4}
+
+  # For weighted_min:
+  # params: {alpha: 0.7}                     # f(K) = alpha*A(K) + (1-alpha)*(B/C(K))
+
+# --- A(K) aggregation (how to combine multi-round accuracies) ----
+accuracy_aggregation:
+  type: "full_mean"                          # Options: full_mean | tail_mean | exponential
+  params:
+    tail_rounds: 3                           # For tail_mean: last N rounds
+    # For exponential: decay_factor: 0.9
+
+# --- K encoding (chromosome representation) ----------------------
+encoding:
+  type: "fixed_length"                       # Options: fixed_length | variable_length | tier_based
+  params:
+    # fixed_length: K ∈ [1, K_max] as direct integer
+    # variable_length: {num_genes: 5, max_per_gene: 20}
+    # tier_based: {tiers: [[1,10], [11,50], [51,100]], genes_per_tier: 2}
+
+# --- crossover & mutation operators ----------------------------
+operators:
+  crossover:
+    type: "uniform"                          # Options: uniform | single_point | multi_point
+    params: {}
+
+  mutation:
+    type: "gaussian"                         # Options: gaussian | uniform | adaptive
+    params:
+      # For gaussian: std_dev: 5
+      # For uniform: range: 10
+      # For adaptive: initial_std: 5, decay_factor: 0.95
+
+# --- test parameters (which budgets / K ranges to sweep) ---------
+test_config:
+  budgets_mb: [10, 50, 100, 400, 1000, 4000]  # Bandwidth budgets to test
+  K_sweep_for_profiling: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 100]
+  tail_rounds: 3                             # For A(K) averaging
+  num_seeds: 1                               # Replicates
+
+# --- output & tracking -----------------------------------------
+output:
+  variant_dir: "results/variants"            # Where to save this variant's runs
+  save_checkpoint: true
+  log_level: "info"
+  track_population_history: true             # Save all generations for analysis
+
+# --- notes for ablation ----------------------------------------
+notes: |
+  Baseline variant. Reproduce paper results on GLUE SST-2.
+  Expected K*: ~8–12 (smaller than EMNIST due to tighter bandwidth + higher LLM comm cost).
+  If this fails, debug LoRA upload size and profiling script.

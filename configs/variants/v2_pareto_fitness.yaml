@@ -1,0 +1,38 @@
+# V2: Pareto Multi-Objective Fitness
+variant_id: "v2_pareto_fitness"
+variant_name: "Pareto Fitness (Accuracy vs Comm Cost)"
+hypothesis: >
+  Linear min() may discard high-accuracy solutions if comm cost is high.
+  Pareto front preserves accuracy-comm tradeoffs; explore both objectives.
+mutation_type: "fitness"
+description: >
+  Replace f(K) = min(A(K), B/C(K)) with Pareto ranking.
+  Rank K by dominated solutions; select best Pareto front.
+
+base_ga_config: "ga_search.yaml"
+base_fl_config: "m0_emnist.yaml"
+
+mutation_targets:
+  fitness: true
+  mutation_operator: false
+  crossover_operator: false
+  K_encoding: false
+  A_K_aggregation: false
+
+fitness:
+  type: "pareto"
+  params:
+    accuracy_weight: 0.6
+    comm_weight: 0.4
+
+accuracy_aggregation:
+  type: "full_mean"
+  params:
+    tail_rounds: 3
+
+test_config:
+  budgets_mb: [10, 50, 100, 400, 1000]
+  K_sweep_for_profiling: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 100]
+  num_seeds: 1
+
+notes: "Test whether Pareto helps find less-obvious K* balancing accuracy and communication."

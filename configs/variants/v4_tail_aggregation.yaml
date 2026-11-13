@@ -1,0 +1,37 @@
+# V4: Tail-Mean Accuracy Aggregation
+variant_id: "v4_tail_aggregation"
+variant_name: "Tail Aggregation (Last 5 Rounds)"
+hypothesis: >
+  Non-IID LLM training may have high variance early.
+  Tail-mean A(K) (avg last 5 of 10 rounds) filters transient noise;
+  truer K* may emerge.
+mutation_type: "aggregation"
+description: >
+  Replace A(K) = full mean(accuracies) with A(K) = mean(last 5 rounds).
+  Reduce noise from heterogeneous convergence.
+
+base_ga_config: "ga_search.yaml"
+base_fl_config: "m0_emnist.yaml"
+
+mutation_targets:
+  fitness: false
+  mutation_operator: false
+  crossover_operator: false
+  K_encoding: false
+  A_K_aggregation: true
+
+fitness:
+  type: "linear_min"
+  params: {}
+
+accuracy_aggregation:
+  type: "tail_mean"
+  params:
+    tail_rounds: 5
+
+test_config:
+  budgets_mb: [10, 50, 100, 400, 1000]
+  K_sweep_for_profiling: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 100]
+  num_seeds: 1
+
+notes: "Test noise filtering. If accuracy is volatile per K, tail_rounds=5 should stabilize A(K) profile."

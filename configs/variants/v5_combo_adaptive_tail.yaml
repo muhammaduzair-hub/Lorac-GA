@@ -1,0 +1,44 @@
+# V5: Combined Adaptive Mutation + Tail Aggregation
+variant_id: "v5_combo_adaptive_tail"
+variant_name: "Combo: Adaptive Mutation + Tail Aggregation"
+hypothesis: >
+  Both v3 (adaptive p_m) and v4 (tail aggregation) target different issues.
+  Combined: robust exploration + noise-filtered A(K) may yield best K*.
+mutation_type: "combined"
+description: >
+  Blend v3 (adaptive p_m) + v4 (tail_rounds=5).
+  Hypothesis: noise + exploration stagnation both hurt LLM GA.
+
+base_ga_config: "ga_search.yaml"
+base_fl_config: "m0_emnist.yaml"
+
+mutation_targets:
+  fitness: false
+  mutation_operator: true
+  crossover_operator: false
+  K_encoding: false
+  A_K_aggregation: true
+
+fitness:
+  type: "linear_min"
+  params: {}
+
+accuracy_aggregation:
+  type: "tail_mean"
+  params:
+    tail_rounds: 5
+
+operators:
+  mutation:
+    type: "adaptive"
+    params:
+      initial_prob: 0.3
+      final_prob: 0.05
+      decay_factor: 0.95
+
+test_config:
+  budgets_mb: [10, 50, 100, 400, 1000]
+  K_sweep_for_profiling: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50, 100]
+  num_seeds: 1
+
+notes: "Integration test. If both v3 and v4 help independently, synergy effect possible here."
