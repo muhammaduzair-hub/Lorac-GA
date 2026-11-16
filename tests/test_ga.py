@@ -19,33 +19,41 @@ def peaked(K: int) -> float:
 
 class TestOperators:
     def test_tournament_full_pool_picks_fittest(self):
-        pop = [Chromosome(K=k, fitness=f) for k, f in [(1, 0.1), (2, 0.9), (3, 0.5)]]
+        pop = [Chromosome(K=k, R=8, fitness=f) for k, f in [(1, 0.1), (2, 0.9), (3, 0.5)]]
         assert tournament_selection(pop, random.Random(0), tournament_size=3).K == 2
 
     def test_tournament_tie_prefers_smaller_K(self):
-        pop = [Chromosome(K=9, fitness=0.5), Chromosome(K=3, fitness=0.5)]
+        pop = [Chromosome(K=9, R=8, fitness=0.5), Chromosome(K=3, R=8, fitness=0.5)]
         assert tournament_selection(pop, random.Random(0), tournament_size=2).K == 3
+
+    def test_tournament_tie_then_smaller_R(self):
+        pop = [Chromosome(K=5, R=16, fitness=0.5), Chromosome(K=5, R=8, fitness=0.5)]
+        assert tournament_selection(pop, random.Random(0), tournament_size=2).R == 8
 
     def test_tournament_unevaluated_raises(self):
         with pytest.raises(ValueError):
-            tournament_selection([Chromosome(K=1)], random.Random(0))
+            tournament_selection([Chromosome(K=1, R=8)], random.Random(0))
 
     def test_crossover_child_is_a_parent_gene(self):
-        a, b = Chromosome(K=3), Chromosome(K=7)
-        kids = {crossover(a, b, random.Random(i), p_c=1.0).K for i in range(50)}
-        assert kids == {3, 7}
+        a, b = Chromosome(K=3, R=8), Chromosome(K=7, R=16)
+        rng = random.Random(42)
+        kids = {(crossover(a, b, rng, p_c=1.0).K, crossover(a, b, rng, p_c=1.0).R) for _ in range(50)}
+        ks = {k for k, _ in kids}
+        rs = {r for _, r in kids}
+        assert ks == {3, 7}
+        assert rs == {8, 16}
 
     def test_crossover_disabled_copies_parent_a(self):
-        child = crossover(Chromosome(K=3), Chromosome(K=7), random.Random(0), p_c=0.0)
-        assert child.K == 3
+        child = crossover(Chromosome(K=3, R=8), Chromosome(K=7, R=16), random.Random(0), p_c=0.0)
+        assert child.K == 3 and child.R == 8
 
     def test_mutate_stays_in_bounds_and_changes(self):
         rng = random.Random(0)
-        ks = {mutate(Chromosome(K=50), 1, 10, rng, p_m=1.0).K for _ in range(200)}
+        ks = {mutate(Chromosome(K=50, R=8), 1, 10, 4, 16, rng, p_m=1.0).K for _ in range(200)}
         assert ks <= set(range(1, 11)) and len(ks) > 1
 
     def test_mutate_disabled_keeps_K(self):
-        assert mutate(Chromosome(K=5), 1, 10, random.Random(0), p_m=0.0).K == 5
+        assert mutate(Chromosome(K=5, R=8), 1, 10, 4, 16, random.Random(0), p_m=0.0).K == 5
 
 
 class TestBudget:
@@ -74,25 +82,35 @@ class TestBudget:
 
 class TestSearch:
     def test_ga_finds_known_optimum(self):
-        res = ga_search(peaked, 1, 100, seed=42)
+        def peaked_2d(K: int, R: int) -> float:
+            return peaked(K)  # only K matters for this test
+        res = ga_search(peaked_2d, 1, 100, 4, 16, seed=42)
         assert res.K_star == 12
         assert res.fitness == pytest.approx(0.9)
 
     def test_ga_history_monotone_with_elitism(self):
-        res = ga_search(peaked, 1, 100, generations=30, seed=1)
+        def peaked_2d(K: int, R: int) -> float:
+            return peaked(K)
+        res = ga_search(peaked_2d, 1, 100, 4, 16, generations=30, seed=1)
         assert len(res.history) == 30
         assert res.history == sorted(res.history)
 
     def test_ga_respects_feasible_upper_bound(self):
-        res = ga_search(peaked, 1, 5, seed=42)
+        def peaked_2d(K: int, R: int) -> float:
+            return peaked(K)
+        res = ga_search(peaked_2d, 1, 5, 4, 16, seed=42)
         assert res.K_star == 5
 
     def test_ga_is_reproducible(self):
-        assert ga_search(peaked, 1, 100, seed=7) == ga_search(peaked, 1, 100, seed=7)
+        def peaked_2d(K: int, R: int) -> float:
+            return peaked(K)
+        assert ga_search(peaked_2d, 1, 100, 4, 16, seed=7) == ga_search(peaked_2d, 1, 100, 4, 16, seed=7)
 
-    def test_ga_no_feasible_K_raises(self):
+    def test_ga_no_feasible_bounds_raises(self):
+        def peaked_2d(K: int, R: int) -> float:
+            return peaked(K)
         with pytest.raises(ValueError):
-            ga_search(peaked, 1, 0)
+            ga_search(peaked_2d, 1, 0, 4, 16)
 
     def test_random_and_greedy_return_valid_histories(self):
         for search in (random_search, greedy_search):

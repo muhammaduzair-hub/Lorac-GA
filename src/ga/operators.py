@@ -15,7 +15,7 @@ def tournament_selection(
 ) -> Chromosome:
     """Select one parent via tournament selection.
 
-    Ties go to the smaller K (cheaper in communication).
+    Ties broken by lower comm cost: prefer smaller K, then smaller R.
 
     Args:
         population: Current population of evaluated chromosomes.
@@ -33,7 +33,7 @@ def tournament_selection(
     contenders = rng.sample(list(population), min(tournament_size, len(population)))
     if any(c.fitness is None for c in contenders):
         raise ValueError("tournament_selection needs evaluated chromosomes.")
-    return max(contenders, key=lambda c: (c.fitness, -c.K))
+    return max(contenders, key=lambda c: (c.fitness, -c.K, -c.R))
 
 
 def crossover(
@@ -42,45 +42,52 @@ def crossover(
     rng: random.Random,
     p_c: float = 0.5,
 ) -> Chromosome:
-    """Produce one offspring from two parents.
+    """Produce one offspring from two parents (per-gene crossover).
 
-    With probability ``p_c`` the child takes K from ``parent_a`` or ``parent_b``
-    with equal probability (paper Sec. 4.3); otherwise it copies ``parent_a``.
-    On a single integer gene this is the only meaningful crossover.
+    Each gene (K, R) recombines with probability p_c; otherwise inherits
+    from parent_a. When recombination happens, choose uniformly from parents.
+    Extends paper Sec. 4.3 to 2D.
 
     Args:
         parent_a: First parent chromosome.
         parent_b: Second parent chromosome.
         rng: Random generator.
-        p_c: Crossover probability.
+        p_c: Crossover probability (per gene).
 
     Returns:
         New (unevaluated) child chromosome.
     """
-    if rng.random() < p_c:
-        return Chromosome(K=rng.choice((parent_a.K, parent_b.K)))
-    return Chromosome(K=parent_a.K)
+    K = rng.choice((parent_a.K, parent_b.K)) if rng.random() < p_c else parent_a.K
+    R = rng.choice((parent_a.R, parent_b.R)) if rng.random() < p_c else parent_a.R
+    return Chromosome(K=K, R=R)
 
 
 def mutate(
     chromosome: Chromosome,
     K_min: int,
     K_max: int,
+    R_min: int,
+    R_max: int,
     rng: random.Random,
     p_m: float = 0.2,
 ) -> Chromosome:
-    """Replace K with a uniform random value in ``[K_min, K_max]`` w.p. ``p_m``.
+    """Mutate each gene independently with probability p_m.
+
+    Each gene (K or R) is replaced with uniform random in its range with
+    probability p_m; otherwise unchanged.
 
     Args:
         chromosome: Chromosome to mutate.
         K_min: Minimum allowed K value.
         K_max: Maximum allowed K value.
+        R_min: Minimum allowed R value.
+        R_max: Maximum allowed R value.
         rng: Random generator.
-        p_m: Mutation probability.
+        p_m: Mutation probability (per gene).
 
     Returns:
-        New (unevaluated) chromosome; K unchanged if mutation is not triggered.
+        New (unevaluated) chromosome.
     """
-    if rng.random() < p_m:
-        return Chromosome(K=rng.randint(K_min, K_max))
-    return Chromosome(K=chromosome.K)
+    K = rng.randint(K_min, K_max) if rng.random() < p_m else chromosome.K
+    R = rng.randint(R_min, R_max) if rng.random() < p_m else chromosome.R
+    return Chromosome(K=K, R=R)

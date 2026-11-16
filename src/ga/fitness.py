@@ -6,18 +6,34 @@ from bisect import bisect_left
 from typing import Callable, Mapping
 
 
-def comm_cost(K: int, R: int, S: float) -> float:
+def comm_cost(K: int, num_rounds: int, S: float) -> float:
     """Compute total communication cost C(K).
 
     Args:
         K: Number of clients selected per round.
-        R: Total number of communication rounds.
+        num_rounds: Total number of communication rounds.
         S: LoRA adapter size per client in MB.
 
     Returns:
-        Total communication cost R * K * S in MB.
+        Total communication cost num_rounds * K * S in MB.
     """
-    return float(R * K * S)
+    return float(num_rounds * K * S)
+
+
+def comm_cost_kr(K: int, R: int, num_rounds: int, S_base: float) -> float:
+    """Compute total communication cost C(K, R) with rank-dependent S(R).
+
+    Args:
+        K: Number of clients selected per round.
+        R: LoRA rank.
+        num_rounds: Total number of communication rounds.
+        S_base: Base adapter size (for rank=8, typically).
+
+    Returns:
+        Total communication cost num_rounds * K * S(R) in MB.
+    """
+    S = S_base * (R / 8.0)
+    return float(num_rounds * K * S)
 
 
 def efficiency(K: int, B: float, R: int, S: float) -> float:
@@ -124,3 +140,94 @@ def make_fitness(
     """
     A = interpolate_accuracy(profile)
     return lambda K: fitness(K, A(K), B, R, S)
+
+
+def interpolate_accuracy_2d(
+    profile: Mapping[tuple[int, int], float],
+) -> Callable[[int, int], float]:
+    """Build A(K, R) from a profiled accuracy table via bilinear interpolation.
+
+    Values outside the profiled (K, R) grid are held constant at the nearest grid point.
+
+    Args:
+        profile: Profiled accuracy A(K, R) keyed by (client_count, rank) tuples.
+
+    Returns:
+        Callable mapping (K, R) to its (interpolated) accuracy.
+
+    Raises:
+        ValueError: If the profile is empty.
+    """
+    if not profile:
+        raise ValueError("profile must contain at least one (K, R, accuracy) point.")
+
+    ks = sorted(set(k for k, r in profile.keys()))
+    rs = sorted(set(r for k, r in profile.keys()))
+
+    def A(K: int, R: int) -> float:
+        k_idx = bisect_left(ks, K)
+        r_idx = bisect_left(rs, R)
+
+        k0_idx = max(0, k_idx - 1) if k_idx > 0 else 0
+        k1_idx = min(len(ks) - 1, k_idx) if k_idx < len(ks) else len(ks) - 1
+        r0_idx = max(0, r_idx - 1) if r_idx > 0 else 0
+        r1_idx = min(len(rs) - 1, r_idx) if r_idx < len(rs) else len(rs) - 1
+
+        if k_idx == 0:
+            k_frac = 0.0
+        elif k_idx >= len(ks):
+            k_frac = 1.0
+        else:
+            k0, k1 = ks[k0_idx], ks[k1_idx]
+            k_frac = (K - k0) / (k1 - k0) if k1 > k0 else 0.0
+
+        if r_idx == 0:
+            r_frac = 0.0
+        elif r_idx >= len(rs):
+            r_frac = 1.0
+        else:
+            r0, r1 = rs[r0_idx], rs[r1_idx]
+            r_frac = (R - r0) / (r1 - r0) if r1 > r0 else 0.0
+
+        a00 = profile.get((ks[k0_idx], rs[r0_idx]), 0.0)
+        a10 = profile.get((ks[k1_idx], rs[r0_idx]), 0.0)
+        a01 = profile.get((ks[k0_idx], rs[r1_idx]), 0.0)
+        a11 = profile.get((ks[k1_idx], rs[r1_idx]), 0.0)
+
+        a0 = a00 + (a10 - a00) * k_frac
+        a1 = a01 + (a11 - a01) * k_frac
+        return a0 + (a1 - a0) * r_frac
+
+    return A
+
+
+def make_fitness_2d(
+    profile: Mapping[tuple[int, int], float],
+    B: float,
+    num_rounds: int,
+    S_base: float,
+) -> Callable[[int, int], float]:
+    """Build f(K, R) = min(A(K, R), B / C(K, R)) from a profiled accuracy table.
+
+    Args:
+        profile: Profiled accuracy A(K, R) keyed by (client_count, rank) tuples.
+        B: Bandwidth budget in MB.
+        num_rounds: Total number of communication rounds.
+        S_base: Base adapter size (for rank=8).
+
+    Returns:
+        Callable mapping (K, R) to its fitness score.
+
+    Raises:
+        ValueError: If the profile is empty.
+    """
+    A = interpolate_accuracy_2d(profile)
+
+    def fitness_2d(K: int, R: int) -> float:
+        if K == 0:
+            raise ValueError("K must be > 0.")
+        A_kr = A(K, R)
+        eff = B / comm_cost_kr(K, R, num_rounds, S_base)
+        return min(A_kr, eff)
+
+    return fitness_2d
