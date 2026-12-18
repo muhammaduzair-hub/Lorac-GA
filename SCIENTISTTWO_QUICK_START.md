@@ -84,8 +84,8 @@ result = profile_AKr(cfg, K_values, r_values, seeds)
 
 **GA Search** (`run_ga_search`):
 ```python
-from src.ga.search import ga_search
-result = ga_search(fitness_fn, K_min, K_max, ...)
+from src.ga.search import ga_search_k
+result = ga_search_k(fitness_fn, K_min, K_max, ...)
 ```
 
 **Fitness Function** (`build_fitness_fn`):

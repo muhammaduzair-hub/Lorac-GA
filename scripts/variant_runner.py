@@ -150,7 +150,7 @@ def run_ga_search(
     profile: Dict[int, float],
 ) -> Dict[str, Any]:
     """Run GA search using profiled A(K)."""
-    from src.ga.search import ga_search
+    from src.ga.search import ga_search_k
 
     variant_id = config["variant"]["variant_id"]
     output_dir = Path(f"{config['variant']['output']['variant_dir']}/{variant_id}")
@@ -172,7 +172,7 @@ def run_ga_search(
     fitness_fn = build_fitness_fn(profile, budget_mb, R, S, fitness_type)
 
     # Run GA
-    result = ga_search(
+    result = ga_search_k(
         fitness_fn=fitness_fn,
         K_min=1,
         K_max=config["fl"].get("K_max", 100),

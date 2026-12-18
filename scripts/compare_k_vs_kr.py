@@ -80,7 +80,7 @@ def run_comparison(
         f_kr = make_fitness_2d(profile_kr, budget, PAPER_ROUNDS, EMNIST_S_BASE)
 
         res_ga_k = ga_search(
-            lambda K: f_k(K),
+            lambda K, _R: f_k(K),  # K-only fitness; same (K, R) search space as the 2D GA
             K_min,
             K_max,
             R_min,

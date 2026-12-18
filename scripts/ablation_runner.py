@@ -57,7 +57,7 @@ def disable_component(config: Dict[str, Any], component: str) -> Dict[str, Any]:
 def run_ablation_ga(config: Dict[str, Any], budget_mb: int, variant_id: str) -> Dict:
     """Run GA with modified config."""
     from src.fl.profiler import profile_AKr
-    from src.ga.search import ga_search
+    from src.ga.search import ga_search_k
     from src.ga.fitness import interpolate_accuracy, efficiency
 
     output_dir = Path(f"results/variants/{variant_id}")
@@ -98,7 +98,7 @@ def run_ablation_ga(config: Dict[str, Any], budget_mb: int, variant_id: str) -> 
 
     # Run GA
     ga_cfg = config["ga"]
-    result = ga_search(
+    result = ga_search_k(
         fitness_fn=fitness_fn,
         K_min=1,
         K_max=config["fl"].get("K_max", 100),
