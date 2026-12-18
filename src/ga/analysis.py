@@ -20,7 +20,7 @@ from typing import Any, Mapping, Sequence
 from omegaconf import OmegaConf
 
 from src.ga.fitness import interpolate_accuracy, make_fitness, max_feasible_K
-from src.ga.search import SearchResult, ga_search, greedy_search, random_search
+from src.ga.search import SearchResult, ga_search_k, greedy_search, random_search
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ def budget_row(profile: Mapping[int, float], B: float, R: int, S: float, K_max: 
     A = interpolate_accuracy(profile)
     f = make_fitness(profile, B, R, S)
     best = max(range(1, cap + 1), key=lambda k: (f(k), -k))  # exhaustive optimum
-    runs = [ga_search(f, 1, cap, seed=s, **ga_kwargs) for s in seeds]
+    runs = [ga_search_k(f, 1, cap, seed=s, **ga_kwargs) for s in seeds]
     res = runs[0]
     row.update(
         K_star=res.K_star, acc=A(res.K_star), cost=R * res.K_star * S,
@@ -126,7 +126,7 @@ def convergence_curves(fitness_fn, K_max: int, seeds: Sequence[int], iterations:
     kw = {**ga_kwargs, "generations": iterations}
     out: dict[str, list[list[float]]] = {"GA": [], "greedy": [], "random": []}
     for s in seeds:
-        out["GA"].append(ga_search(fitness_fn, 1, K_max, seed=s, **kw).history)
+        out["GA"].append(ga_search_k(fitness_fn, 1, K_max, seed=s, **kw).history)
         out["greedy"].append(greedy_search(fitness_fn, 1, K_max, iterations, s).history)
         out["random"].append(random_search(fitness_fn, 1, K_max, iterations, s).history)
     return out

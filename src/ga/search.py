@@ -105,6 +105,49 @@ def ga_search(
     return SearchResult(best.K, best.R, best.fitness, history)
 
 
+def ga_search_k(
+    fitness_fn: Callable[[int], float],
+    K_min: int,
+    K_max: int,
+    population_size: int = 20,
+    generations: int = 30,
+    p_c: float = 0.5,
+    p_m: float = 0.2,
+    elitism: float = 0.1,
+    tournament_size: int = 3,
+    seed: int = 42,
+) -> SearchResult:
+    """Run LoRaC-GA as a K-only search (single fixed rank), as in Solat & Lee (2025).
+
+    Thin wrapper over :func:`ga_search` for a scalar fitness ``f(K)``: the rank axis is
+    pinned to 0 and ignored by the fitness, matching ``random_search``/``greedy_search``
+    which also report ``R_star == 0`` for K-only runs.
+
+    Args:
+        fitness_fn: Callable mapping K -> fitness score.
+        K_min: Minimum candidate K value.
+        K_max: Maximum candidate K value (budget-feasible upper bound).
+        population_size: Chromosomes per generation (P).
+        generations: Number of GA generations (G).
+        p_c: Crossover probability.
+        p_m: Mutation probability.
+        elitism: Fraction of top individuals carried over unchanged (rho).
+        tournament_size: Candidates per tournament.
+        seed: Random seed for reproducibility.
+
+    Returns:
+        ``SearchResult`` with K*, its fitness and the per-generation best (``R_star`` is 0).
+
+    Raises:
+        ValueError: If bounds invalid or the population is empty.
+    """
+    return ga_search(
+        lambda K, _rank: fitness_fn(K), K_min, K_max, 0, 0,
+        population_size=population_size, generations=generations, p_c=p_c, p_m=p_m,
+        elitism=elitism, tournament_size=tournament_size, seed=seed,
+    )
+
+
 def random_search_kr(
     fitness_fn: Callable[[int, int], float],
     K_min: int,

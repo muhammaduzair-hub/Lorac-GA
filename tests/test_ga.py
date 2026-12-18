@@ -7,7 +7,7 @@ import pytest
 from src.ga.chromosome import Chromosome
 from src.ga.fitness import make_fitness, max_feasible_K
 from src.ga.operators import crossover, mutate, tournament_selection
-from src.ga.search import ga_search, greedy_search, random_search
+from src.ga.search import ga_search, ga_search_k, greedy_search, random_search
 
 R, S = 10, 0.0833  # paper's rounds and per-client payload
 
@@ -111,6 +111,22 @@ class TestSearch:
             return peaked(K)
         with pytest.raises(ValueError):
             ga_search(peaked_2d, 1, 0, 4, 16)
+
+    def test_ga_search_k_finds_known_optimum_with_scalar_fitness(self):
+        res = ga_search_k(peaked, 1, 100, seed=42)
+        assert res.K_star == 12
+        assert res.fitness == pytest.approx(0.9)
+        assert res.R_star == 0  # K-only runs report no rank, like random/greedy
+
+    def test_ga_search_k_respects_bounds_history_and_seed(self):
+        res = ga_search_k(peaked, 1, 5, generations=30, seed=3)
+        assert res.K_star == 5 and len(res.history) == 30
+        assert res.history == sorted(res.history)
+        assert res == ga_search_k(peaked, 1, 5, generations=30, seed=3)
+
+    def test_ga_search_k_invalid_bounds_raise(self):
+        with pytest.raises(ValueError):
+            ga_search_k(peaked, 1, 0)
 
     def test_random_and_greedy_return_valid_histories(self):
         for search in (random_search, greedy_search):

@@ -8,10 +8,10 @@ from src.ga.chromosome import Chromosome
 
 class TestCommCost:
     def test_basic(self):
-        assert comm_cost(K=5, R=10, S=0.1) == 5.0
+        assert comm_cost(K=5, num_rounds=10, S=0.1) == 5.0
 
     def test_returns_float(self):
-        assert isinstance(comm_cost(K=1, R=1, S=1), float)
+        assert isinstance(comm_cost(K=1, num_rounds=1, S=1), float)
 
 
 class TestEfficiency:
@@ -38,13 +38,17 @@ class TestFitness:
 
 class TestChromosome:
     def test_default_fitness_is_none(self):
-        c = Chromosome(K=10)
+        c = Chromosome(K=10, R=8)
         assert c.fitness is None
 
     def test_k_stored(self):
-        c = Chromosome(K=42)
+        c = Chromosome(K=42, R=8)
         assert c.K == 42
 
+    def test_r_stored(self):
+        c = Chromosome(K=42, R=16)
+        assert c.R == 16
+
     def test_fitness_assignable(self):
-        c = Chromosome(K=5, fitness=0.75)
+        c = Chromosome(K=5, R=8, fitness=0.75)
         assert c.fitness == pytest.approx(0.75)
